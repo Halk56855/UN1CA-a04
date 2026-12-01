@@ -80,8 +80,26 @@ jobs:
 
       - name: Build dependencies
         run: |
+          mkdir -p ~/.gradle
+          cat << 'EOF' > ~/.gradle/init.gradle.kts
+          gradle.settingsEvaluated {
+              pluginManagement {
+                  repositories {
+                      gradlePluginPortal()
+                      mavenCentral()
+                      google()
+                  }
+              }
+          }
+          EOF
+
           source ./buildenv.sh ${{ matrix.target }}
-          ./scripts/build_dependencies.sh
+          if ! ./scripts/build_dependencies.sh; then
+            if [ -f external/apktool/build.gradle.kts ]; then
+              sed -i '/com\.vanniktech\.maven\.publish/d' external/apktool/build.gradle.kts
+            fi
+            ./scripts/build_dependencies.sh
+          fi
 
       - name: Download stock firmwares
         run: |
