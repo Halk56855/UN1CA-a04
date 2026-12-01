@@ -33,7 +33,6 @@ jobs:
           cp -rf /tmp/brom-ext4-a04/patches/target/a04/* target/a04/
           rm -rf /tmp/brom-ext4-a04
 
-          # ضبط إعدادات المصدر (Galaxy A05s - SM-A057F) بنظام One UI 7 (Android 15 / API 35)
           if [ -f target/a04/config.sh ]; then
             sed -i 's|^SOURCE_FIRMWARE=.*|SOURCE_FIRMWARE="SM-A057F/INS/352849110482915"|g' target/a04/config.sh
             sed -i 's|^SOURCE_EXTRA_FIRMWARES=.*|SOURCE_EXTRA_FIRMWARES=()|g' target/a04/config.sh
@@ -65,8 +64,8 @@ jobs:
           DEBIAN_FRONTEND=noninteractive sudo apt install -yq \
             7zip attr ccache clang ffmpeg \
             libbrotli-dev libgtest-dev libprotobuf-dev libunwind-dev libpcre2-dev \
-            libzstd-dev linux-modules-extra-$(uname -r) lld protobuf-compiler webp
-          sudo modprobe erofs f2fs
+            libzstd-dev linux-modules-extra-azure lld protobuf-compiler webp
+          sudo modprobe erofs f2fs || true
           git config --global user.name "github-actions[bot]"
           git config --global user.email "41898282+github-actions[bot]@users.noreply.github.com"
           echo -n "${{ secrets.PLATFORM_KEY_PK8 }}" | base64 --decode > security/unica_platform.pk8
