@@ -78,6 +78,11 @@ jobs:
           java-version: '17'
           cache: 'gradle'
 
+      - name: Install samloader-rs
+        run: |
+          cargo install --git https://github.com/topjohnwu/samloader-rs.git
+          echo "$HOME/.cargo/bin" >> $GITHUB_PATH
+
       - name: Build dependencies
         run: |
           mkdir -p ~/.gradle
@@ -101,10 +106,35 @@ jobs:
             ./scripts/build_dependencies.sh
           fi
 
-      - name: Download stock firmwares
+      - name: Download stock firmwares with samloader-rs
         run: |
           source ./buildenv.sh ${{ matrix.target }}
-          ./scripts/download_fw.sh
+
+          download_with_rs() {
+            local entry="$1"
+            IFS='/' read -r model region imei <<< "$entry"
+            local out_dir="out/fw/${model}_${region}"
+            mkdir -p "$out_dir"
+
+            echo "Checking latest version for $model ($region)..."
+            local ver
+            ver=$(samloader-rs -m "$model" -r "$region" -i "$imei" checkupdate | tail -n 1 | tr -d '\r')
+            echo "Downloading $ver into $out_dir..."
+            samloader-rs -m "$model" -r "$region" -i "$imei" download -v "$ver" -O "$out_dir"
+            
+            local enc_file
+            enc_file=$(find "$out_dir" -maxdepth 1 -name "*.enc*" | head -n 1)
+            if [ -n "$enc_file" ]; then
+              local dec_file="${enc_file%.enc*}"
+              samloader-rs -m "$model" -r "$region" -i "$imei" decrypt -v "$ver" -i "$enc_file" -o "$dec_file"
+              rm -f "$enc_file"
+              7z x "$dec_file" -o"$out_dir" -y
+              rm -f "$dec_file"
+            fi
+          }
+
+          download_with_rs "$SOURCE_FIRMWARE"
+          download_with_rs "$TARGET_FIRMWARE"
 
       - name: Extract stock firmwares
         run: |
