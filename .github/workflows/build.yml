@@ -33,14 +33,18 @@ jobs:
           cp -rf /tmp/brom-ext4-a04/patches/target/a04/* target/a04/
           rm -rf /tmp/brom-ext4-a04
 
-          if [ -f target/a04/config.sh ]; then
-            sed -i 's|^SOURCE_FIRMWARE=.*|SOURCE_FIRMWARE="SM-A057F/INS/352849110482915"|g' target/a04/config.sh
-            sed -i 's|^SOURCE_EXTRA_FIRMWARES=.*|SOURCE_EXTRA_FIRMWARES=()|g' target/a04/config.sh
-            sed -i 's|^SOURCE_API_LEVEL=.*|SOURCE_API_LEVEL=35|g' target/a04/config.sh
-            sed -i 's|^SOURCE_PRODUCT_FIRST_API_LEVEL=.*|SOURCE_PRODUCT_FIRST_API_LEVEL=33|g' target/a04/config.sh
-            sed -i 's|^SOURCE_VNDK_VERSION=.*|SOURCE_VNDK_VERSION="33"|g' target/a04/config.sh
-            sed -i 's|^SOURCE_HAS_QHD_DISPLAY=.*|SOURCE_HAS_QHD_DISPLAY=false|g' target/a04/config.sh
-          fi
+          cat << 'EOF' >> target/a04/config.sh
+
+          # Source firmware config (Galaxy A05s - One UI 7 / Android 15)
+          SOURCE_FIRMWARE="SM-A057F/INS/352849110482915"
+          SOURCE_EXTRA_FIRMWARES=()
+          SOURCE_API_LEVEL=35
+          SOURCE_PRODUCT_FIRST_API_LEVEL=33
+          SOURCE_VNDK_VERSION="33"
+          SOURCE_HAS_QHD_DISPLAY=false
+          EOF
+
+          grep -E '^(SOURCE|TARGET)_FIRMWARE=' target/a04/config.sh || true
 
       - name: Free disk space (1/3)
         run: |
@@ -111,6 +115,13 @@ jobs:
       - name: Download stock firmwares with samloader-rs
         run: |
           source ./buildenv.sh ${{ matrix.target }}
+          export SOURCE_FIRMWARE="SM-A057F/INS/352849110482915"
+          export SOURCE_EXTRA_FIRMWARES=()
+
+          samloader --help || true
+          samloader checkupdate --help || true
+          samloader download --help || true
+          samloader decrypt --help || true
 
           download_with_rs() {
             local entry="$1"
@@ -120,15 +131,15 @@ jobs:
 
             echo "Checking latest version for $model ($region)..."
             local ver
-            ver=$(samloader -m "$model" -r "$region" -i "$imei" checkupdate | tail -n 1 | tr -d '\r')
+            ver=$(samloader checkupdate "$model" "$region" "$imei" | tail -n 1 | tr -d '\r')
             echo "Downloading $ver into $out_dir..."
-            samloader -m "$model" -r "$region" -i "$imei" download -v "$ver" -O "$out_dir"
-            
+            samloader download -v "$ver" -O "$out_dir" "$model" "$region" "$imei"
+
             local enc_file
             enc_file=$(find "$out_dir" -maxdepth 1 -name "*.enc*" | head -n 1)
             if [ -n "$enc_file" ]; then
               local dec_file="${enc_file%.enc*}"
-              samloader -m "$model" -r "$region" -i "$imei" decrypt -v "$ver" -i "$enc_file" -o "$dec_file"
+              samloader decrypt -v "$ver" -i "$enc_file" -o "$dec_file" "$model" "$region" "$imei"
               rm -f "$enc_file"
               7z x "$dec_file" -o"$out_dir" -y
               rm -f "$dec_file"
