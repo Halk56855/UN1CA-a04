@@ -38,13 +38,10 @@ jobs:
           # Source firmware config (Galaxy A05s - One UI 7 / Android 15)
           SOURCE_FIRMWARE="SM-A057F/INS/352849110482915"
           SOURCE_EXTRA_FIRMWARES=()
-          SOURCE_API_LEVEL=35
-          SOURCE_PRODUCT_FIRST_API_LEVEL=33
-          SOURCE_VNDK_VERSION="33"
-          SOURCE_HAS_QHD_DISPLAY=false
+          SOURCE_PLATFORM_SDK_VERSION=35
+          SOURCE_PRODUCT_SHIPPING_API_LEVEL=33
+          SOURCE_BOARD_API_LEVEL=33
           EOF
-
-          grep -E '^(SOURCE|TARGET)_FIRMWARE=' target/a04/config.sh || true
 
       - name: Free disk space (1/3)
         run: |
@@ -106,7 +103,6 @@ jobs:
 
           if [ -f external/apktool/build.gradle.kts ]; then
             sed -i '/vanniktech\.maven\.publish/d' external/apktool/build.gradle.kts
-            nl -ba external/apktool/build.gradle.kts | sed -n '48,58p' || true
           fi
 
           source ./buildenv.sh ${{ matrix.target }}
@@ -115,35 +111,26 @@ jobs:
       - name: Download stock firmwares with samloader-rs
         run: |
           source ./buildenv.sh ${{ matrix.target }}
-          export SOURCE_FIRMWARE="SM-A057F/INS/352849110482915"
-          export SOURCE_EXTRA_FIRMWARES=()
 
-          samloader --help || true
-          samloader checkupdate --help || true
-          samloader download --help || true
-          samloader decrypt --help || true
+          # فرض SM-A057F كـ SOURCE_FIRMWARE في ملف الإعدادات إن وُجد
+          if [ -f out/config.sh ]; then
+            sed -i 's|^SOURCE_FIRMWARE=.*|SOURCE_FIRMWARE="SM-A057F/INS/352849110482915"|g' out/config.sh
+            sed -i 's|^SOURCE_PLATFORM_SDK_VERSION=.*|SOURCE_PLATFORM_SDK_VERSION="35"|g' out/config.sh
+          fi
+          SOURCE_FIRMWARE="SM-A057F/INS/352849110482915"
+          SOURCE_PLATFORM_SDK_VERSION=35
 
           download_with_rs() {
             local entry="$1"
+            [ -z "$entry" ] && return 0
             IFS='/' read -r model region imei <<< "$entry"
             local out_dir="out/fw/${model}_${region}"
             mkdir -p "$out_dir"
 
             echo "Checking latest version for $model ($region)..."
-            local ver
-            ver=$(samloader checkupdate "$model" "$region" "$imei" | tail -n 1 | tr -d '\r')
-            echo "Downloading $ver into $out_dir..."
-            samloader download -v "$ver" -O "$out_dir" "$model" "$region" "$imei"
-
-            local enc_file
-            enc_file=$(find "$out_dir" -maxdepth 1 -name "*.enc*" | head -n 1)
-            if [ -n "$enc_file" ]; then
-              local dec_file="${enc_file%.enc*}"
-              samloader decrypt -v "$ver" -i "$enc_file" -o "$dec_file" "$model" "$region" "$imei"
-              rm -f "$enc_file"
-              7z x "$dec_file" -o"$out_dir" -y
-              rm -f "$dec_file"
-            fi
+            samloader check-update --model "$model" --region "$region" || true
+            echo "Downloading latest firmware for $model ($region) into $out_dir..."
+            samloader download --model "$model" --region "$region" -d "$out_dir" -f
           }
 
           download_with_rs "$SOURCE_FIRMWARE"
@@ -152,11 +139,19 @@ jobs:
       - name: Extract stock firmwares
         run: |
           source ./buildenv.sh ${{ matrix.target }}
+          if [ -f out/config.sh ]; then
+            sed -i 's|^SOURCE_FIRMWARE=.*|SOURCE_FIRMWARE="SM-A057F/INS/352849110482915"|g' out/config.sh
+            sed -i 's|^SOURCE_PLATFORM_SDK_VERSION=.*|SOURCE_PLATFORM_SDK_VERSION="35"|g' out/config.sh
+          fi
           ./scripts/extract_fw.sh
 
       - name: Build ROM
         run: |
           source ./buildenv.sh ${{ matrix.target }}
+          if [ -f out/config.sh ]; then
+            sed -i 's|^SOURCE_FIRMWARE=.*|SOURCE_FIRMWARE="SM-A057F/INS/352849110482915"|g' out/config.sh
+            sed -i 's|^SOURCE_PLATFORM_SDK_VERSION=.*|SOURCE_PLATFORM_SDK_VERSION="35"|g' out/config.sh
+          fi
           ./scripts/make_rom.sh -z
 
       - name: Upload to Pixeldrain
