@@ -1,3 +1,4 @@
+#!/usr/bin/env bash
 # Copyright (c) 2025 Salvo Giangreco
 # SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -102,8 +103,29 @@ GET_LATEST_FIRMWARE()
     _CHECK_NON_EMPTY_PARAM "MODEL" "$1" || return 1
     _CHECK_NON_EMPTY_PARAM "CSC" "$2" || return 1
 
-    curl -s --retry 3 -m 3 "https://fota-cloud-dn.ospserver.net/firmware/$2/$1/version.xml" \
-        | perl -nE 'say $1 if /<latest[^>]*>(.*?)<\/latest>/'
+    local VER
+    VER="$(curl -s --retry 3 -m 10 "https://fota-cloud-dn.ospserver.net/firmware/$2/$1/version.xml" \
+        | perl -nE 'say $1 if /<latest[^>]*>(.*?)<\/latest>/' 2>/dev/null || true)"
+
+    if [ -z "$VER" ] && command -v samloader >/dev/null 2>&1; then
+        VER="$(samloader check-update --model "$1" --region "$2" 2>/dev/null | grep -E '[A-Z0-9]+/[A-Z0-9]+' | tail -n 1 | tr -d '[:space:]' || true)"
+    fi
+
+    if [ -z "$VER" ] && [ -n "$ODIN_DIR" ] && [ -f "$ODIN_DIR/${1}_${2}/.downloaded" ]; then
+        VER="$(cat "$ODIN_DIR/${1}_${2}/.downloaded" 2>/dev/null || true)"
+    fi
+
+    if [ -z "$VER" ] && [ -n "$ODIN_DIR" ]; then
+        local BL_FILE
+        BL_FILE="$(find "$ODIN_DIR/${1}_${2}" -maxdepth 2 -name "BL_*.md5" 2>/dev/null | sort -r | head -n 1 || true)"
+        if [ -n "$BL_FILE" ]; then
+            local BL_VER
+            BL_VER="$(basename "$BL_FILE" | cut -d '_' -f 2)"
+            [ -n "$BL_VER" ] && VER="${BL_VER}/${2}/${BL_VER}/${BL_VER}"
+        fi
+    fi
+
+    [ -n "$VER" ] && printf '%s\n' "$VER"
 }
 
 # PARSE_FIRMWARE_STRING <string>
