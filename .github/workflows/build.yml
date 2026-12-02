@@ -112,7 +112,6 @@ jobs:
         run: |
           source ./buildenv.sh ${{ matrix.target }}
 
-          # فرض SM-A057F كـ SOURCE_FIRMWARE في ملف الإعدادات إن وُجد
           if [ -f out/config.sh ]; then
             sed -i 's|^SOURCE_FIRMWARE=.*|SOURCE_FIRMWARE="SM-A057F/INS/352849110482915"|g' out/config.sh
             sed -i 's|^SOURCE_PLATFORM_SDK_VERSION=.*|SOURCE_PLATFORM_SDK_VERSION="35"|g' out/config.sh
@@ -131,6 +130,16 @@ jobs:
             samloader check-update --model "$model" --region "$region" || true
             echo "Downloading latest firmware for $model ($region) into $out_dir..."
             samloader download --model "$model" --region "$region" -d "$out_dir" -f
+
+            # إذا أنشأ samloader مجلداً فرعياً داخل out_dir، انقل محتوياته إلى out_dir مباشرة
+            local sub_dir
+            sub_dir=$(find "$out_dir" -mindepth 1 -maxdepth 1 -type d | head -n 1)
+            if [ -n "$sub_dir" ]; then
+              mv "$sub_dir"/* "$out_dir"/ 2>/dev/null || true
+              rmdir "$sub_dir" 2>/dev/null || true
+            fi
+
+            ls -la "$out_dir" || true
           }
 
           download_with_rs "$SOURCE_FIRMWARE"
