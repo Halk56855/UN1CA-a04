@@ -350,9 +350,19 @@ for i in "${FIRMWARES[@]}"; do
     PARSE_FIRMWARE_STRING "$i" || exit 1
 
     LATEST_FIRMWARE="$(GET_LATEST_FIRMWARE "$MODEL" "$CSC" 2>/dev/null || true)"
-    if [ ! "$LATEST_FIRMWARE" ] && [ -f "$ODIN_DIR/${MODEL}_${CSC}/.downloaded" ]; then
-        LATEST_FIRMWARE="$(cat "$ODIN_DIR/${MODEL}_${CSC}/.downloaded")"
+    if [ ! "$LATEST_FIRMWARE" ]; then
+        if [ -f "$ODIN_DIR/${MODEL}_${CSC}/.downloaded" ]; then
+            LATEST_FIRMWARE="$(cat "$ODIN_DIR/${MODEL}_${CSC}/.downloaded")"
+        else
+            local_bl="$(find "$ODIN_DIR/${MODEL}_${CSC}" -name "BL_*.md5" 2>/dev/null | head -n 1)"
+            if [ -n "$local_bl" ]; then
+                bl_ver="$(basename "$local_bl" | cut -d '_' -f 2)"
+                LATEST_FIRMWARE="${bl_ver}/${CSC}/${bl_ver}/${bl_ver}"
+                echo -n "$LATEST_FIRMWARE" > "$ODIN_DIR/${MODEL}_${CSC}/.downloaded"
+            fi
+        fi
     fi
+
     if [ ! "$LATEST_FIRMWARE" ]; then
         LOGE "Latest available firmware could not be fetched"
         exit 1
