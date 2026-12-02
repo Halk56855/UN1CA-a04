@@ -62,7 +62,7 @@ jobs:
         run: |
           sudo apt update
           DEBIAN_FRONTEND=noninteractive sudo apt install -yq \
-            7zip attr ccache clang ffmpeg \
+            7zip attr ccache clang ffmpeg pkg-config libssl-dev \
             libbrotli-dev libgtest-dev libprotobuf-dev libunwind-dev libpcre2-dev \
             libzstd-dev linux-modules-extra-azure lld protobuf-compiler webp
           sudo modprobe erofs f2fs || true
@@ -82,7 +82,7 @@ jobs:
         run: |
           curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
           source "$HOME/.cargo/env"
-          cargo install --git https://github.com/topjohnwu/samloader-rs.git
+          cargo install --git https://github.com/topjohnwu/samloader-rs.git samloader
           echo "$HOME/.cargo/bin" >> $GITHUB_PATH
 
       - name: Build dependencies
@@ -120,15 +120,15 @@ jobs:
 
             echo "Checking latest version for $model ($region)..."
             local ver
-            ver=$(samloader-rs -m "$model" -r "$region" -i "$imei" checkupdate | tail -n 1 | tr -d '\r')
+            ver=$(samloader -m "$model" -r "$region" -i "$imei" checkupdate | tail -n 1 | tr -d '\r')
             echo "Downloading $ver into $out_dir..."
-            samloader-rs -m "$model" -r "$region" -i "$imei" download -v "$ver" -O "$out_dir"
+            samloader -m "$model" -r "$region" -i "$imei" download -v "$ver" -O "$out_dir"
             
             local enc_file
             enc_file=$(find "$out_dir" -maxdepth 1 -name "*.enc*" | head -n 1)
             if [ -n "$enc_file" ]; then
               local dec_file="${enc_file%.enc*}"
-              samloader-rs -m "$model" -r "$region" -i "$imei" decrypt -v "$ver" -i "$enc_file" -o "$dec_file"
+              samloader -m "$model" -r "$region" -i "$imei" decrypt -v "$ver" -i "$enc_file" -o "$dec_file"
               rm -f "$enc_file"
               7z x "$dec_file" -o"$out_dir" -y
               rm -f "$dec_file"
