@@ -80,6 +80,8 @@ jobs:
 
       - name: Install samloader-rs
         run: |
+          curl --proto '=https' --tlsv1.2 -sSf https://sh.rustup.rs | sh -s -- -y --profile minimal
+          source "$HOME/.cargo/env"
           cargo install --git https://github.com/topjohnwu/samloader-rs.git
           echo "$HOME/.cargo/bin" >> $GITHUB_PATH
 
