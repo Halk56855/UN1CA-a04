@@ -104,13 +104,13 @@ jobs:
           }
           EOF
 
-          source ./buildenv.sh ${{ matrix.target }}
-          if ! ./scripts/build_dependencies.sh; then
-            if [ -f external/apktool/build.gradle.kts ]; then
-              sed -i '/com\.vanniktech\.maven\.publish/d' external/apktool/build.gradle.kts
-            fi
-            ./scripts/build_dependencies.sh
+          if [ -f external/apktool/build.gradle.kts ]; then
+            sed -i '/vanniktech\.maven\.publish/d' external/apktool/build.gradle.kts
+            nl -ba external/apktool/build.gradle.kts | sed -n '48,58p' || true
           fi
+
+          source ./buildenv.sh ${{ matrix.target }}
+          ./scripts/build_dependencies.sh
 
       - name: Download stock firmwares with samloader-rs
         run: |
